@@ -1,0 +1,10 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>slow</title></head>
+<body>
+  <p id="data">loading</p>
+  <script>
+    fetch('/slow-api').then(r => r.text()).then(t => { document.getElementById('data').textContent = t; });
+  </script>
+</body>
+</html>

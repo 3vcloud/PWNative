@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- Local stand-in for the parts of discord.com the listing script reads. Mirrors the
+     aria-labels, data-list-item-id and data-dnd-name structure the real DOM uses, and
+     virtualises the DM list so the scroll-and-collect logic is exercised. Test-only. -->
+<html><head><meta charset="utf-8"><title>Discord fixture</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  #rail { position: fixed; left: 0; top: 0; width: 72px; height: 100vh; background: #222; }
+  #rail a { display: block; width: 48px; height: 48px; margin: 8px 12px; background: #555; color: #fff; }
+  #side { position: fixed; left: 80px; top: 0; width: 240px; height: 100vh; background: #2b2b2b; color: #eee; }
+  #dmscroll { position: fixed; left: 330px; top: 0; width: 260px; height: 300px; overflow-y: scroll; background: #333; color: #eee; }
+  #dms { position: relative; margin: 0; padding: 0; list-style: none; }
+  #dms li { position: absolute; left: 0; right: 0; height: 40px; }
+  #dms a { display: block; height: 40px; line-height: 40px; color: #eee; padding-left: 8px; }
+  #channels a { display: block; color: #eee; padding: 4px 8px; }
+  #panel { position: fixed; left: 80px; bottom: 0; width: 240px; height: 40px; background: #1e1e1e; color: #eee; }
+</style></head>
+<body>
+  <div id="rail">
+    <div aria-label="Servers" role="group">
+      <div data-dnd-name="Alpha Guild"><a data-list-item-id="guildsnav___1001" href="#" onclick="selectGuild('1001'); return false;">A</a></div>
+      <div data-dnd-name="Beta Guild"><a data-list-item-id="guildsnav___1002" href="#" onclick="selectGuild('1002'); return false;">B</a></div>
+      <div data-dnd-name="Gamma Guild"><a data-list-item-id="guildsnav___1003" href="#" onclick="selectGuild('1003'); return false;">G</a></div>
+    </div>
+  </div>
+
+  <div id="side">
+    <div class="sidebarList__1"><div class="guildDropdown_1"><h2 id="guildName">Alpha Guild</h2></div></div>
+    <div aria-label="Channels" role="group" id="channels"></div>
+  </div>
+
+  <div id="dmscroll"><ul aria-label="Direct Messages" id="dms"></ul></div>
+
+  <div id="panel" aria-label="User status and settings">
+    <div class="nameTag__1"><div class="panelTitleContainer__1">Test User</div>
+      <div class="panelSubtextContainer__1"><span class="hovered__1">testuser</span></div></div>
+  </div>
+
+<script>
+  const GUILDS = {
+    '1001': { name: 'Alpha Guild', channels: [['2001', 'general'], ['2002', 'random'], ['2003', 'dev']] },
+    '1002': { name: 'Beta Guild', channels: [['3001', 'lobby'], ['3002', 'news']] },
+    '1003': { name: 'Gamma Guild', channels: [] },
+  };
+  const DM_TOTAL = 30;                     // real DMs
+  const NON_DM_ROWS = 5;                   // Friends / Nitro etc. share the numbering but aren't DMs
+  const DMS = Array.from({ length: DM_TOTAL }, (_, i) => ({
+    id: String(5000 + i),
+    label: i === 12 ? 'Group X (group message), 3 Members' : `Friend ${i} (direct message)`,
+  }));
+
+  function selectGuild(id) {
+    document.getElementById('guildName').textContent = GUILDS[id].name;
+    const box = document.getElementById('channels');
+    box.innerHTML = '';
+    const cat = document.createElement('div');
+    cat.innerHTML = '<div role="button" aria-expanded="true" data-list-item-id="channels___9999">Text Channels</div>';
+    box.appendChild(cat);
+    for (const [cid, cname] of GUILDS[id].channels) {
+      const li = document.createElement('li');
+      li.setAttribute('data-dnd-name', cname);
+      li.innerHTML = `<a role="link" href="/channels/${id}/${cid}" data-list-item-id="channels___${cid}">#${cname}</a>`;
+      box.appendChild(li);
+    }
+  }
+
+  function renderDMs() {
+    const scroll = document.getElementById('dmscroll');
+    const ul = document.getElementById('dms');
+    const start = Math.max(0, Math.floor(scroll.scrollTop / 40) - 2);
+    const end = Math.min(DM_TOTAL, start + 12);
+    ul.style.height = (DM_TOTAL * 40) + 'px';
+    ul.innerHTML = '';
+    for (let i = start; i < end; i++) {
+      const d = DMS[i];
+      const li = document.createElement('li');
+      li.setAttribute('role', 'listitem');
+      li.setAttribute('aria-posinset', String(NON_DM_ROWS + 1 + i));
+      li.setAttribute('aria-setsize', String(DM_TOTAL + NON_DM_ROWS));
+      li.style.top = (i * 40) + 'px';
+      li.innerHTML = `<a data-list-item-id="dm___${d.id}" href="/channels/@me/${d.id}" aria-label="${d.label}">${d.label}</a>`;
+      ul.appendChild(li);
+    }
+  }
+  document.getElementById('dmscroll').addEventListener('scroll', renderDMs);
+  selectGuild('1001');
+  renderDMs();
+</script>
+</body></html>

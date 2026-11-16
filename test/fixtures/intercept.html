@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>intercept</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <img id="pic" src="/img.png" alt="pic">
+  <p id="api">waiting</p>
+  <script src="/app.js"></script>
+  <script>
+    fetch('/api/data')
+      .then(r => r.text())
+      .then(t => { document.getElementById('api').textContent = t; })
+      .catch(e => { document.getElementById('api').textContent = 'ERR ' + e.message; });
+  </script>
+</body>
+</html>

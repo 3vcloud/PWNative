@@ -1,0 +1,26 @@
+{
+  "name": "pwnative",
+  "version": "1.0.0",
+  "description": "Playwright-compatible browser automation for Firefox, WebKitGTK and Chromium-family browsers, without Playwright",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node test/run.js && node test/skills.js"
+  },
+  "author": "",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "ws": "^8.23.0"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "playwright",
+    "webkitgtk",
+    "firefox",
+    "browser-automation"
+  ]
+}

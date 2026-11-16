@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>pwnative fixture</title></head>
+<body>
+  <h1 id="title">Hello pwnative</h1>
+  <ul>
+    <li class="item">one</li>
+    <li class="item">two</li>
+    <li class="item">three</li>
+  </ul>
+  <button id="btn" data-testid="go" onclick="this.textContent = 'clicked'">Go</button>
+  <label>Name <input id="box" type="text"></label>
+  <p id="echo"></p>
+  <p id="keys"></p>
+  <input id="file" type="file">
+  <p id="filename"></p>
+  <label><input type="checkbox" id="cb"> Accept</label>
+  <select id="sel"><option value="a">Alpha</option><option value="b">Beta</option></select>
+  <p id="sel-out"></p>
+  <a href="/second.html" id="next">Next page</a>
+  <p id="late" style="display: none"></p>
+  <div id="editor" contenteditable="true" aria-label="Message"></div>
+  <div id="hov" style="width: 160px; height: 40px; background: #ccd">hover me</div>
+  <p id="hovout"></p>
+  <button id="trusted" style="width: 120px; height: 36px">probe</button>
+  <p id="trustout"></p>
+  <script>
+    document.getElementById('hov').addEventListener('mouseover', e => {
+      document.getElementById('hovout').textContent = 'hovered ' + e.isTrusted;
+    });
+    document.getElementById('trusted').addEventListener('click', e => {
+      document.getElementById('trustout').textContent = 'clicked ' + e.isTrusted;
+    });
+  </script>
+  <script>
+    document.getElementById('box').addEventListener('input', e => {
+      document.getElementById('echo').textContent = e.target.value;
+    });
+    document.addEventListener('keydown', e => {
+      const k = document.getElementById('keys');
+      k.textContent = (k.textContent + e.key).slice(-20);
+    });
+    document.getElementById('file').addEventListener('change', e => {
+      document.getElementById('filename').textContent = [...e.target.files].map(f => f.name).join(',');
+    });
+    document.getElementById('sel').addEventListener('change', e => {
+      document.getElementById('sel-out').textContent = e.target.value;
+    });
+    setTimeout(() => {
+      const p = document.getElementById('late');
+      p.style.display = '';
+      p.textContent = 'appeared';
+    }, 400);
+  </script>
+</body>
+</html>

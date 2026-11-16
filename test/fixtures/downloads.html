@@ -1,0 +1,12 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>downloads fixture</title></head>
+<body>
+  <a id="dl" href="/attachment.txt">get the file</a>
+  <ul id="items"><li class="row">one</li><li class="row">two</li><li class="row">three</li></ul>
+  <p id="net">waiting</p>
+  <script>
+    fetch('/slow-api').then(r => r.text()).then(t => { document.getElementById('net').textContent = t; });
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>session fixture</title></head>
+<body>
+  <div id="login">not logged in</div>
+  <div id="app" style="display: none">welcome</div>
+  <script>
+    // Shows the app when the sid cookie is set. ?login=1 simulates a person logging in: it sets the
+    // cookie and shows the app a moment later, the way a real login would.
+    function show() {
+      if (document.cookie.indexOf('sid=ok') !== -1) {
+        document.getElementById('app').style.display = '';
+        document.getElementById('login').style.display = 'none';
+      }
+    }
+    if (new URLSearchParams(location.search).get('login')) {
+      setTimeout(() => { document.cookie = 'sid=ok; path=/'; show(); }, 500);
+    }
+    show();
+  </script>
+</body>
+</html>
