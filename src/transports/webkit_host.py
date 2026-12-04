@@ -70,6 +70,11 @@ def new_view(persistent_dir, download_dir=None, user_agent=None):
     if user_agent:
         view.get_settings().set_user_agent(user_agent)
     win = Gtk.Window(default_width=1024, default_height=768, title='pwnative')
+    if HEADLESS:
+        # Set before the window is mapped: a window manager gives focus to a window when it maps, which would take it
+        # from the user's work. Input is sent through GDK events, so the window does not need focus to receive it.
+        win.set_focus_on_map(False)
+        win.set_accept_focus(False)
     win.add(view)
     win.show_all()
     if HEADLESS:
