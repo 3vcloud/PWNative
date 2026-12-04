@@ -181,7 +181,16 @@ module.exports = `(() => {
     locate: (sel, idx) => {
       const el = pick(sel, idx);
       if (!el) return null;
-      el.scrollIntoView({ block: 'center', inline: 'center' });
+      // With CSS scroll-behavior: smooth, scrollIntoView returns before the scroll finishes, so the rect
+      // read below is stale and the click lands beside the element. Force an instant scroll for this
+      // call on the element and its ancestors, then measure.
+      const touched = [];
+      for (let n = el; n; n = n.parentElement) {
+        touched.push([n, n.style.scrollBehavior]);
+        n.style.scrollBehavior = 'auto';
+      }
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      for (const [n, v] of touched) n.style.scrollBehavior = v;
       const r = el.getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     },
@@ -219,6 +228,17 @@ module.exports = `(() => {
         el.select();
       }
       return true;
+    },
+    // Replaces the whole value in one synchronous step: select and insert run in the same task, so a
+    // page script cannot write between them. Returns true only if the field now holds exactly the value given.
+    replaceText: (sel, idx, value) => {
+      const el = pick(sel, idx);
+      if (!el || el.isContentEditable) return false;
+      if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return false;
+      el.focus();
+      el.select();
+      document.execCommand('insertText', false, value);
+      return el.value === value;
     },
     setText: (sel, idx, value) => {
       const el = pick(sel, idx);

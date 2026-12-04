@@ -21,7 +21,8 @@ class Locator {
   _call(name, ...args) { return this._page._call(name, this._sel, this._idx, ...args); }
 
   async _waitFor(pred, timeout, what) {
-    const end = Date.now() + (timeout ?? DEFAULT_TIMEOUT);
+    const limit = this._page._timeoutFor(timeout);
+    const end = Date.now() + limit;
     let last = null;
     while (true) {
       last = await this._call('state');
@@ -29,7 +30,7 @@ class Locator {
       if (Date.now() >= end) break;
       await sleep(100);
     }
-    throw new TimeoutError(`Timeout ${timeout ?? DEFAULT_TIMEOUT}ms exceeded while waiting for ${what} of ${this}`);
+    throw new TimeoutError(`Timeout ${limit}ms exceeded while waiting for ${what} of ${this}`);
   }
 
   // Waits for the element to be visible and enabled, then returns its state.
@@ -90,8 +91,12 @@ class Locator {
     const kind = String((await this._call('attr', 'type')) || '').toLowerCase();
     const valueOnly = ['date', 'time', 'datetime-local', 'month', 'week'].includes(kind);
     if (this._page._trusted() && !valueOnly) {
+      // Replace in one in-page step first: no gap for a page script to write into. Keystrokes are only
+      // the fallback for fields that refuse the replace (e.g. contenteditable).
+      const want = value == null ? '' : String(value);
+      if (await this._call('replaceText', want)) return;
       await this._call('selectAll');
-      if (value) await this._page._view().typeText(String(value));
+      if (want) await this._page._view().typeText(want);
       else await this._page._call('key', 'Delete');
     } else {
       const ok = await this._call('setText', String(value));
@@ -134,7 +139,7 @@ class Locator {
   async _setChecked(want, { timeout } = {}) {
     if ((await this.isChecked()) === want) return;
     await this.click({ timeout });
-    const end = Date.now() + (timeout ?? 30000);
+    const end = Date.now() + this._page._timeoutFor(timeout);
     while (Date.now() < end) {
       if ((await this.isChecked()) === want) return;
       await new Promise(r => setTimeout(r, 100));

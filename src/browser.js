@@ -1,3 +1,4 @@
+const { DEFAULT_TIMEOUT } = require('./locator');
 // Browser and BrowserContext, following Playwright's shapes. A Browser owns one engine
 // process. A BrowserContext is an isolated cookie and storage jar inside it (on WebKit and
 // Firefox each isolated context is a separate jar; on Chromium too). Pages belong to a context.
@@ -18,6 +19,7 @@ class BrowserContext extends EventEmitter {
     this._routes = [];   // context-wide routes (context.route)
     this._blocks = [];   // context-wide block rules (context.blockRequests)
     this._initScripts = [];
+    this._defaultTimeout = DEFAULT_TIMEOUT;
     this._pendingCookies = [];
     this._pendingOrigins = [];
     this._closed = false;
@@ -50,6 +52,12 @@ class BrowserContext extends EventEmitter {
 
   pages() { return this._pages.slice(); }
 
+  // Playwright's context.setDefaultTimeout: the wait limit for every page in the context, including pages opened later.
+  async setDefaultTimeout(ms) {
+    this._defaultTimeout = ms;
+    for (const p of this._pages) p.setDefaultTimeout(ms);
+  }
+
   async newPage() {
     if (this._closed) throw new Error('context is closed');
     const view = await this._browser._transport.newView({
@@ -57,6 +65,7 @@ class BrowserContext extends EventEmitter {
       persistentDir: this._persistentDir,
     });
     const page = new Page(view, this);
+    page.setDefaultTimeout(this._defaultTimeout);
     this._pages.push(page);
     // Every document, including the first, gets the agent and the context's init scripts.
     // PWN_NO_AGENT=1 skips the injected page agent (diagnostics only: helpers such as locators will not work).

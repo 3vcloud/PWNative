@@ -34,6 +34,7 @@ class Page extends EventEmitter {
     super();
     this._view_ = view;
     this._context = context;
+    this._defaultTimeout = DEFAULT_TIMEOUT;
     this._closed = false;
     this._seq = 0;
     this._routes = [];   // { matcher, handler } registered with page.route
@@ -52,6 +53,10 @@ class Page extends EventEmitter {
   context() { return this._context; }
   browser() { return this._context.browser(); }
   isClosed() { return this._closed; }
+
+  // Playwright's page.setDefaultTimeout: the limit for waits that are not given their own timeout.
+  setDefaultTimeout(ms) { this._defaultTimeout = ms; }
+  _timeoutFor(timeout) { return timeout ?? this._defaultTimeout; }
 
   // Calls a helper on window.__pwn and returns its parsed JSON value.
   async _call(name, ...args) {
@@ -94,7 +99,7 @@ class Page extends EventEmitter {
     const res = JSON.parse(await this._view_.evaluate(wrapped));
     if (res.error) throw new Error(res.error);
     if (!res.async) return res.value;
-    const end = Date.now() + DEFAULT_TIMEOUT;
+    const end = Date.now() + this._defaultTimeout;
     while (Date.now() < end) {
       const r = await this._json(`window.__pwn.resultOf(${enc(key)})`);
       if (r) {
@@ -103,12 +108,12 @@ class Page extends EventEmitter {
       }
       await sleep(50);
     }
-    throw new TimeoutError(`Timeout ${DEFAULT_TIMEOUT}ms exceeded waiting for an async evaluate`);
+    throw new TimeoutError(`Timeout ${this._defaultTimeout}ms exceeded waiting for an async evaluate`);
   }
 
   // waitUntil: 'load' (default), 'domcontentloaded', 'commit', or 'networkidle' (no fetch or XHR
   // in flight for 500ms after load).
-  async goto(url, { timeout = DEFAULT_TIMEOUT, waitUntil = 'load' } = {}) {
+  async goto(url, { timeout = this._defaultTimeout, waitUntil = 'load' } = {}) {
     await this._view_.navigate(url, timeout);
     await this._context._afterFirstNavigation(this, url);
     if (waitUntil === 'networkidle') {
@@ -138,7 +143,7 @@ class Page extends EventEmitter {
   }
 
   // Resolves with the next emitted event of this name (Playwright's page.waitForEvent).
-  waitForEvent(name, { timeout = DEFAULT_TIMEOUT, predicate = null } = {}) {
+  waitForEvent(name, { timeout = this._defaultTimeout, predicate = null } = {}) {
     return new Promise((resolve, reject) => {
       const handler = (arg) => {
         if (predicate && !predicate(arg)) return;
@@ -188,7 +193,7 @@ class Page extends EventEmitter {
   }
 
   // Resolves once no fetch or XHR has been in flight for idleTime ms.
-  async waitForNetworkIdle({ idleTime = 500, timeout = DEFAULT_TIMEOUT } = {}) {
+  async waitForNetworkIdle({ idleTime = 500, timeout = this._defaultTimeout } = {}) {
     const end = Date.now() + timeout;
     while (Date.now() < end) {
       if (await this._json(`window.__pwn.idle(${Number(idleTime)})`)) return null;
@@ -271,7 +276,7 @@ class Page extends EventEmitter {
     return (await loc.count()) ? loc.first() : null;
   }
 
-  async reload({ timeout = DEFAULT_TIMEOUT } = {}) {
+  async reload({ timeout = this._defaultTimeout } = {}) {
     await this._view_.evaluate('location.reload()');
     await this.waitForLoadState('load', { timeout });
     return null;
@@ -289,7 +294,7 @@ class Page extends EventEmitter {
 
   async evaluate(fn, arg) { return this._evalFn(fn, arg); }
 
-  async waitForFunction(fn, arg, { timeout = DEFAULT_TIMEOUT, polling = 100 } = {}) {
+  async waitForFunction(fn, arg, { timeout = this._defaultTimeout, polling = 100 } = {}) {
     const end = Date.now() + timeout;
     while (Date.now() < end) {
       const v = await this._evalFn(fn, arg);
@@ -299,7 +304,7 @@ class Page extends EventEmitter {
     throw new TimeoutError(`Timeout ${timeout}ms exceeded waiting for function`);
   }
 
-  async waitForLoadState(state = 'load', { timeout = DEFAULT_TIMEOUT } = {}) {
+  async waitForLoadState(state = 'load', { timeout = this._defaultTimeout } = {}) {
     const ok = { load: ['complete'], domcontentloaded: ['interactive', 'complete'], commit: ['loading', 'interactive', 'complete'] }[state];
     if (!ok) throw new Error(`waitForLoadState: unknown state ${state}`);
     const end = Date.now() + timeout;
@@ -312,7 +317,7 @@ class Page extends EventEmitter {
 
   // Waits until the URL matches: a string (exact, or glob with *), a RegExp, or a function
   // receiving a URL object (Playwright's own signature).
-  async waitForURL(matcher, { timeout = DEFAULT_TIMEOUT } = {}) {
+  async waitForURL(matcher, { timeout = this._defaultTimeout } = {}) {
     const test = (href) => {
       if (typeof matcher === 'function') return !!matcher(new URL(href));
       if (matcher instanceof RegExp) return matcher.test(href);
@@ -360,6 +365,11 @@ class Page extends EventEmitter {
       async press(key) {
         if (page._trusted()) await page._view_.pressKey(key);
         else await page._call('key', key);
+      },
+      // Playwright's keyboard.insertText: the text goes in as one input, with no key events for each character.
+      async insertText(text) {
+        if (page._trusted()) await page._view_.typeText(String(text));
+        else await page._call('insert', String(text));
       },
       async type(text, { delay = 0 } = {}) {
         for (const ch of String(text)) {
