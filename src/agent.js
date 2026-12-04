@@ -22,7 +22,9 @@ module.exports = `(() => {
   // Selector engines: plain CSS, plus Playwright-style text=, role= and testid= forms.
   const IMPLICIT = { BUTTON: 'button', A: null, INPUT: null, TEXTAREA: 'textbox', SELECT: 'combobox',
     H1: 'heading', H2: 'heading', H3: 'heading', H4: 'heading', H5: 'heading', H6: 'heading',
-    LI: 'listitem', UL: 'list', OL: 'list', IMG: 'img', NAV: 'navigation', MAIN: 'main' };
+    LI: 'listitem', UL: 'list', OL: 'list', IMG: 'img', NAV: 'navigation', MAIN: 'main',
+    PROGRESS: 'progressbar', METER: 'meter', DIALOG: 'dialog', TABLE: 'table', TR: 'row', TD: 'cell', TH: 'columnheader',
+    OPTION: 'option', HR: 'separator' };
   const roleOf = el => {
     const explicit = (el.getAttribute('role') || '').split(' ')[0];
     if (explicit) return explicit;
@@ -43,9 +45,11 @@ module.exports = `(() => {
     || (el.tagName === 'INPUT' && ['button', 'submit'].includes(el.type) ? el.value : '')
     || el.getAttribute('title')
     || '').trim();
-  const all = sel => {
-    if (sel.startsWith('text=')) {
-      const t = JSON.parse(sel.slice(5));
+  // Elements of one step inside root, for the selector forms below. A step is one of:
+  //   role=/text=/testid=  the Playwright forms;  css:has-text("…")  Playwright's :has-text;  any other text  plain CSS.
+  const matchIn = (step, root) => {
+    if (step.startsWith('text=')) {
+      const t = JSON.parse(step.slice(5));
       const rx = t.text && t.text.regex !== undefined ? new RegExp(t.text.regex, t.text.flags) : null;
       const want = rx ? null : String(t.text).trim();
       const ok = el => {
@@ -53,17 +57,17 @@ module.exports = `(() => {
         if (rx) return rx.test(s);
         return t.exact ? s === want : s.toLowerCase().includes(want.toLowerCase());
       };
-      const hits = [...document.body.querySelectorAll('*')].filter(ok);
+      const hits = [...root.querySelectorAll('*')].filter(ok);
       // Keep only the innermost matches, which is what a user would click.
       return hits.filter(e => !hits.some(c => c !== e && e.contains(c)));
     }
-    if (sel.startsWith('testid=')) {
-      const id = sel.slice(7);
-      return [...document.querySelectorAll('[data-testid]')].filter(e => e.getAttribute('data-testid') === id);
+    if (step.startsWith('testid=')) {
+      const id = step.slice(7);
+      return [...root.querySelectorAll('[data-testid]')].filter(e => e.getAttribute('data-testid') === id);
     }
-    if (sel.startsWith('role=')) {
-      const t = JSON.parse(sel.slice(5));
-      return [...document.querySelectorAll('body *')].filter(e => {
+    if (step.startsWith('role=')) {
+      const t = JSON.parse(step.slice(5));
+      return [...root.querySelectorAll('*')].filter(e => {
         if (roleOf(e) !== t.role) return false;
         if (t.name == null) return true;
         const n = nameOf(e);
@@ -74,15 +78,41 @@ module.exports = `(() => {
     // Playwright's :has-text("…") and :has-text('…'): the elements the rest of the selector finds, whose text contains the
     // string (case-insensitive, whitespace collapsed). Several can be given; each must match.
     const hasTextRe = () => /:has-text\\((["'])(.*?)\\1\\)/g;
-    if (hasTextRe().test(sel)) {
-      const base = sel.replace(hasTextRe(), '').trim() || '*';
-      const needles = [...sel.matchAll(hasTextRe())].map(m => m[2].replace(/\\s+/g, ' ').trim().toLowerCase());
-      return [...document.querySelectorAll(base)].filter(el => {
+    if (hasTextRe().test(step)) {
+      const base = step.replace(hasTextRe(), '').trim() || '*';
+      const needles = [...step.matchAll(hasTextRe())].map(m => m[2].replace(/\\s+/g, ' ').trim().toLowerCase());
+      return [...root.querySelectorAll(base)].filter(el => {
         const text = (el.innerText ?? el.textContent ?? '').replace(/\\s+/g, ' ').trim().toLowerCase();
         return needles.every(n => text.includes(n));
       });
     }
-    return [...document.querySelectorAll(sel)];
+    return [...root.querySelectorAll(step)];
+  };
+  // The text a filter's hasText tests: the element's own rendered text, whitespace collapsed.
+  const matchesText = (el, hasText) => {
+    const text = (el.innerText ?? el.textContent ?? '').replace(/\\s+/g, ' ').trim();
+    if (hasText && hasText.regex !== undefined) return new RegExp(hasText.regex, hasText.flags).test(text);
+    return text.toLowerCase().includes(String(hasText).replace(/\\s+/g, ' ').trim().toLowerCase());
+  };
+  // Steps are joined by " >> ". Each step searches inside the elements the steps before it found, as Playwright's chained
+  // locators do. filter={"hasText": …} keeps the elements whose text matches; nth=N keeps one of them.
+  const all = sel => {
+    const steps = sel.split(' >> ');
+    let found = [document];
+    for (const step of steps) {
+      if (step.startsWith('filter=')) {
+        const options = JSON.parse(step.slice(7));
+        found = found.filter(el => options.hasText === undefined || matchesText(el, options.hasText));
+      } else if (step.startsWith('nth=')) {
+        const n = Number(step.slice(4));
+        found = [found[n === -1 ? found.length - 1 : n]].filter(Boolean);
+      } else {
+        const scopes = found;
+        const matches = scopes.flatMap(root => matchIn(step, root));
+        found = [...new Set(matches)];
+      }
+    }
+    return found;
   };
   // idx: 0 = first, n = nth, -1 = last.
   const pick = (sel, idx) => {

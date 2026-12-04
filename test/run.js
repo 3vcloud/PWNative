@@ -111,6 +111,28 @@ test('waitForLoadState and waitForSelector', async ({ page, base }) => {
   assert.strictEqual(await late.textContent(), 'appeared');
 });
 
+// ---- chained and filtered locators
+
+test('chained locators search inside the element they start from, and filter by text', async ({ page, base }) => {
+  await page.goto(base + '/chain.html');
+  // Scoped roles, text and CSS inside an nth element, as Playwright's chained locators do.
+  assert.strictEqual(await page.locator('section').nth(1).getByRole('button', { name: 'Save' }).count(), 1);
+  assert.strictEqual(await page.locator('section').nth(1).locator('li').first().textContent(), 'alpha two');
+  assert.strictEqual(await page.locator('section').nth(0).locator('li').count(), 2);
+  assert.strictEqual(await page.getByRole('dialog', { name: 'Options' }).getByRole('button', { name: 'Install' }).count(), 1);
+  assert.strictEqual(await page.getByRole('dialog', { name: 'Options' }).getByText('three').count(), 1);
+  // filter keeps the elements whose text matches, as a string (case-insensitive) or a RegExp.
+  assert.strictEqual(await page.getByRole('listitem').filter({ hasText: 'alpha' }).count(), 2);
+  assert.strictEqual(await page.getByRole('listitem').filter({ hasText: /GAMMA/i }).count(), 1);
+  assert.strictEqual(await page.getByRole('listitem').filter({ hasText: 'alpha' }).nth(1).textContent(), 'alpha two');
+  assert.strictEqual(await page.locator('section').filter({ hasText: 'gamma' }).getByRole('button').count(), 1);
+  // A progress bar has the progressbar role, and its label is its name.
+  assert.strictEqual(await page.getByRole('progressbar', { name: 'Install progress' }).count(), 1);
+  // Plain CSS chains keep their descendant meaning.
+  assert.strictEqual(await page.locator('section').locator('li').count(), 4);
+  assert.strictEqual(await page.locator('li').filter({ hasText: 'beta' }).count(), 1);
+});
+
 // ---- locators and reads
 
 test('locator reads: textContent, innerText, count, first/last/nth, getAttribute', async ({ page, base }) => {

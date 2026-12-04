@@ -7,10 +7,12 @@ const { TimeoutError, NotImplementedError } = require('./errors');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DEFAULT_TIMEOUT = 30000;
+// The selector forms that are not plain CSS. Chaining one of them joins with " >> ", the separator the engine splits on.
+const ENGINE_FORM = /^(role|text|testid)=/;
 
 class Locator {
-  // idx: 0 = first match, n = nth match, -1 = last match.
-  constructor(page, selector, idx = 0) {
+  // idx: null = every match (the first is used for actions), 0 = first, n = nth match, -1 = last match.
+  constructor(page, selector, idx = null) {
     this._page = page;
     this._sel = selector;
     this._idx = idx;
@@ -41,7 +43,33 @@ class Locator {
   first() { return new Locator(this._page, this._sel, 0); }
   last() { return new Locator(this._page, this._sel, -1); }
   nth(i) { return new Locator(this._page, this._sel, i); }
-  locator(sub) { return new Locator(this._page, `${this._sel} ${sub}`, this._idx); }
+
+  // The selector with this locator's nth folded in, so that a further step searches inside the one element it picked.
+  _scoped() { return this._idx === null ? this._sel : `${this._sel} >> nth=${this._idx}`; }
+  // Chained locators search inside this one's element. A step in the Playwright forms joins with " >> "; plain CSS keeps the
+  // descendant combinator it always had.
+  _chain(step) {
+    const base = this._scoped();
+    const engine = base.includes(' >> ') || ENGINE_FORM.test(base) || ENGINE_FORM.test(step);
+    const joined = engine ? `${base} >> ${step}` : `${base} ${step}`;
+    return new Locator(this._page, joined);
+  }
+  locator(sub) { return this._chain(sub); }
+  getByRole(role, { name, exact = false } = {}) {
+    const n = name instanceof RegExp ? { regex: name.source, flags: name.flags } : name;
+    return this._chain(`role=${JSON.stringify({ role, name: n, exact })}`);
+  }
+  getByText(text, { exact = false } = {}) {
+    const t = text instanceof RegExp ? { regex: text.source, flags: text.flags } : text;
+    return this._chain(`text=${JSON.stringify({ text: t, exact })}`);
+  }
+  getByTestId(id) { return this._chain(`testid=${id}`); }
+  // Keeps the elements whose text contains hasText (a string, case-insensitive, or a RegExp), as Playwright's filter does.
+  filter({ hasText } = {}) {
+    if (hasText === undefined) return this;
+    const h = hasText instanceof RegExp ? { regex: hasText.source, flags: hasText.flags } : hasText;
+    return new Locator(this._page, `${this._scoped()} >> filter=${JSON.stringify({ hasText: h })}`);
+  }
 
   async count() { return this._page._call('count', this._sel); }
 

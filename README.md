@@ -40,9 +40,12 @@ that is already running. No browser is downloaded or installed by the library.
 - **Locator**: `click`, `dblclick`, `fill`, `type`, `pressSequentially`, `press`, `check`,
   `uncheck`, `selectOption`, `setInputFiles`, `textContent`, `innerText`, `innerHTML`,
   `inputValue`, `getAttribute`, `isVisible`, `isHidden`, `isEnabled`, `isDisabled`,
-  `isChecked`, `boundingBox`, `count`, `first`, `last`, `nth`, `all`, `waitFor`, `evaluate`.
+  `isChecked`, `boundingBox`, `count`, `first`, `last`, `nth`, `all`, `waitFor`, `evaluate`, and the
+  locators `getByRole`, `getByText`, `getByTestId`, `locator` and `filter({ hasText })`, which chain: each searches inside the
+  element the locator before it found, as Playwright's chained locators do.
   Actions wait for the element to be ready and throw `TimeoutError` with Playwright's message.
-- Selectors: CSS, plus `text=`, `role=` and `testid=` forms used by `getBy*`.
+- Selectors: CSS, plus `text=`, `role=` and `testid=` forms used by `getBy*`. A role has the implicit role of its element
+  (`progress` is `progressbar`, `dialog` is `dialog`), and `aria-label` gives a name.
 
 Not implemented (they throw `NotImplementedError` rather than silently doing nothing):
 `connect`/`connectOverCDP`, frames, and launch `args` on WebKit.
