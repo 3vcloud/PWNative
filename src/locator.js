@@ -105,12 +105,28 @@ class Locator {
 
   async click({ timeout } = {}) {
     await this._ready(timeout);
-    await this._clickInternal();
+    await this._clickInternal(timeout);
   }
 
-  async _clickInternal() {
-    const at = await this._call('locate');
-    if (!at) throw new Error(`click: ${this} disappeared`);
+  // Playwright's "stable" check: the element's centre has to read the same on two looks a few frames apart. A click on an element
+  // that is still moving (an animation, a layout that's settling) would land where it used to be. Waits for it to settle, within the
+  // timeout, and returns the settled centre.
+  async _stableCenter(timeout, action) {
+    const limit = this._page._timeoutFor(timeout);
+    const end = Date.now() + limit;
+    let previous = null;
+    while (true) {
+      const at = await this._call('locate');
+      if (!at) throw new Error(`${action}: ${this} disappeared`);
+      if (previous && Math.abs(previous.x - at.x) < 0.5 && Math.abs(previous.y - at.y) < 0.5) return at;
+      if (Date.now() >= end) throw new TimeoutError(`${action}: ${this} did not stop moving within ${limit}ms`);
+      previous = at;
+      await sleep(30);
+    }
+  }
+
+  async _clickInternal(timeout, action = 'click') {
+    const at = await this._stableCenter(timeout, action);
     if (this._page._trusted()) {
       await this._page._view().pointerClick(at.x, at.y);
     } else {
@@ -121,8 +137,8 @@ class Locator {
 
   async dblclick({ timeout } = {}) {
     await this._ready(timeout);
-    await this._clickInternal();
-    await this._clickInternal();
+    await this._clickInternal(timeout, 'dblclick');
+    await this._clickInternal(timeout, 'dblclick');
   }
 
   async fill(value, { timeout } = {}) {
@@ -281,7 +297,7 @@ class Locator {
 
   async hover({ timeout } = {}) {
     await this._ready(timeout);
-    const at = await this._call('locate');
+    const at = await this._stableCenter(timeout, 'hover');
     if (this._page._trusted()) {
       await this._page._view().pointerMove(at.x, at.y);
     } else {
