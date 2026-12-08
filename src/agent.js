@@ -49,7 +49,14 @@ module.exports = `(() => {
   //   role=/text=/testid=  the Playwright forms;  css:has-text("…")  Playwright's :has-text;  any other text  plain CSS.
   const matchIn = (step, root) => {
     if (step.startsWith('text=')) {
-      const t = JSON.parse(step.slice(5));
+      // text={"text": …} is what the Locator sends. The shorthand text=words is a case-insensitive match, and text="words" is exact.
+      const raw = step.slice(5);
+      let t = null;
+      try { t = JSON.parse(raw); } catch (e) { t = null; }
+      if (!t || typeof t !== 'object') {
+        const quoted = /^"(.*)"$/.exec(raw);
+        t = quoted ? { text: quoted[1], exact: true } : { text: raw, exact: false };
+      }
       const rx = t.text && t.text.regex !== undefined ? new RegExp(t.text.regex, t.text.flags) : null;
       const want = rx ? null : String(t.text).trim();
       const ok = el => {
@@ -195,6 +202,8 @@ module.exports = `(() => {
     ready: () => document.readyState,
     pick: (sel, idx) => pick(sel, idx),
     count: sel => all(sel).length,
+    // Every element the selector matches, for evaluateAll. Used inside the page only.
+    allEls: sel => all(sel),
     // Inserts text at the focused element, for engines without trusted typing. Contenteditable
     // elements get real text insertion (execCommand), inputs get the text appended.
     insert: text => {

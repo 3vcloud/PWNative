@@ -502,6 +502,24 @@ test('setViewportSize changes the page viewport', async ({ page, base }) => {
   assert.deepStrictEqual(size, [640, 480]);
 });
 
+test('evaluateAll, allTextContents, allInnerTexts, locator hasText and the unquoted text= shorthand', async ({ page, base }) => {
+  await page.goto(base + '/');
+  assert.deepStrictEqual(await page.locator('.item').allTextContents(), ['one', 'two', 'three']);
+  assert.deepStrictEqual(await page.locator('.item').allInnerTexts(), ['one', 'two', 'three']);
+  assert.deepStrictEqual(await page.locator('.nothing').allTextContents(), []);
+  // evaluateAll gets every match as an array, then the argument.
+  assert.strictEqual(await page.locator('.item').evaluateAll((els, extra) => els.length + extra, 10), 13);
+  // The Playwright forms work inside evaluateAll too, which plain CSS can't express.
+  assert.deepStrictEqual(await page.locator('text=two').allTextContents(), ['two']);
+  // locator(selector, { hasText }) keeps the matches whose text contains it.
+  assert.strictEqual(await page.locator('.item', { hasText: 'tw' }).count(), 1);
+  assert.strictEqual(await page.locator('.item', { hasText: /^THREE$/i }).textContent(), 'three');
+  // text=words is a case-insensitive match; text="words" is exact.
+  assert.strictEqual(await page.locator('text=HELLO').count(), 1);
+  assert.strictEqual(await page.locator('text="Hello"').count(), 0);
+  assert.strictEqual(await page.locator('text="Hello pwnative"').count(), 1);
+});
+
 test('$$ and $$eval read every match', async ({ page, base }) => {
   await page.goto(base + '/downloads.html');
   const rows = await page.$$('.row');

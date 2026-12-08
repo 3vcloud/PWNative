@@ -79,11 +79,15 @@ class Page extends EventEmitter {
     if (opts.allSel !== undefined) {
       argList.push(`Array.from(document.querySelectorAll(${enc(opts.allSel)}))`);
     }
+    // evaluateAll: every match of a pwnative selector, which may use the Playwright forms that plain CSS can't.
+    if (opts.engineSel !== undefined) {
+      argList.push(`window.__pwn.allEls(${enc(opts.engineSel)})`);
+    }
     let callExpr;
     if (typeof fn === 'string') {
       callExpr = `(${fn})`;
     } else {
-      if (arg !== undefined || opts.elementSel !== undefined) argList.push(enc(arg));
+      if (arg !== undefined || opts.elementSel !== undefined || opts.engineSel !== undefined) argList.push(enc(arg));
       callExpr = `(${fn.toString()})(${argList.join(',')})`;
     }
     const key = `k${++this._seq}_${Date.now()}`;
@@ -341,7 +345,11 @@ class Page extends EventEmitter {
   async waitForTimeout(ms) { await sleep(ms); }
 
   // Locators.
-  locator(selector) { return new Locator(this, selector); }
+  // hasText keeps the matches whose text contains it, as Locator.filter does.
+  locator(selector, { hasText } = {}) {
+    const found = new Locator(this, selector);
+    return hasText === undefined ? found : found.filter({ hasText });
+  }
   getByRole(role, { name, exact = false } = {}) {
     // A RegExp name must cross as its source and flags: JSON.stringify would turn it into {}.
     const n = name instanceof RegExp ? { regex: name.source, flags: name.flags } : name;

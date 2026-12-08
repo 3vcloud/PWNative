@@ -39,12 +39,13 @@ that is already running. No browser is downloaded or installed by the library.
   `close`.
 - **Locator**: `click`, `dblclick`, `fill`, `type`, `pressSequentially`, `press`, `check`,
   `uncheck`, `selectOption`, `setInputFiles`, `textContent`, `innerText`, `innerHTML`,
-  `inputValue`, `getAttribute`, `isVisible`, `isHidden`, `isEnabled`, `isDisabled`,
+  `inputValue`, `getAttribute`, `evaluateAll`, `allTextContents`, `allInnerTexts`, `isVisible`, `isHidden`, `isEnabled`, `isDisabled`,
   `isChecked`, `boundingBox`, `count`, `first`, `last`, `nth`, `all`, `waitFor`, `evaluate`, and the
   locators `getByRole`, `getByText`, `getByTestId`, `locator` and `filter({ hasText })`, which chain: each searches inside the
   element the locator before it found, as Playwright's chained locators do.
   Actions wait for the element to be ready and throw `TimeoutError` with Playwright's message.
-- Selectors: CSS, plus `text=`, `role=` and `testid=` forms used by `getBy*`. A role has the implicit role of its element
+- `page.locator(selector, { hasText })` keeps the matches whose text contains `hasText`, as `filter` does.
+- Selectors: CSS, plus `text=`, `role=` and `testid=` forms used by `getBy*`. `text=words` matches case-insensitively and `text="words"` matches exactly. A role has the implicit role of its element
   (`progress` is `progressbar`, `dialog` is `dialog`), and `aria-label` gives a name.
 
 Not implemented (they throw `NotImplementedError` rather than silently doing nothing):

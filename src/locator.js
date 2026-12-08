@@ -282,6 +282,15 @@ class Locator {
     return this._page._evalFn(fn, arg, { elementSel: this._sel, idx: this._idx });
   }
 
+  // fn gets every match as an array, and arg, as Playwright's evaluateAll does. Give it a function: a string is run as it is.
+  async evaluateAll(fn, arg) {
+    return this._page._evalFn(fn, arg, { engineSel: this._scoped() });
+  }
+
+  async allTextContents() { return this.evaluateAll(els => els.map(e => e.textContent)); }
+
+  async allInnerTexts() { return this.evaluateAll(els => els.map(e => e.innerText ?? e.textContent)); }
+
   // Element screenshot: scrolls the element into view, then captures its rectangle.
   async screenshot({ path: file, timeout } = {}) {
     const state = await this._waitFor(s => !!(s && s.visible), timeout, 'to be visible');
