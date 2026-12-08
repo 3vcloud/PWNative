@@ -61,6 +61,44 @@ module.exports = `(() => {
       // Keep only the innermost matches, which is what a user would click.
       return hits.filter(e => !hits.some(c => c !== e && e.contains(c)));
     }
+    // getByPlaceholder, getByTitle and getByAltText: an attribute's value, matched as getByText matches text.
+    if (step.startsWith('attr=')) {
+      const t = JSON.parse(step.slice(5));
+      const ok = v => {
+        if (v == null) return false;
+        if (t.value && t.value.regex !== undefined) return new RegExp(t.value.regex, t.value.flags).test(v);
+        const want = String(t.value).trim();
+        return t.exact ? v.trim() === want : v.toLowerCase().includes(want.toLowerCase());
+      };
+      return [...root.querySelectorAll('[' + t.attr + ']')].filter(e => ok(e.getAttribute(t.attr)));
+    }
+    // getByLabel: a form control whose label text matches. The label can be a <label for>, a wrapping <label>,
+    // aria-labelledby, or aria-label, as Playwright reads them.
+    if (step.startsWith('label=')) {
+      const t = JSON.parse(step.slice(6));
+      const ok = v => {
+        if (!v) return false;
+        if (t.text.regex !== undefined) return new RegExp(t.text.regex, t.text.flags).test(v);
+        const want = String(t.text).trim();
+        return t.exact ? v.trim() === want : v.toLowerCase().includes(want.toLowerCase());
+      };
+      const labelsOf = el => {
+        const texts = [];
+        if (el.getAttribute('aria-label')) texts.push(el.getAttribute('aria-label'));
+        for (const id of (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean)) {
+          const ref = el.ownerDocument.getElementById(id);
+          if (ref) texts.push(ref.textContent);
+        }
+        if (el.id) for (const l of el.ownerDocument.querySelectorAll('label[for]')) {
+          if (l.getAttribute('for') === el.id) texts.push(l.textContent);
+        }
+        const wrap = el.closest('label');
+        if (wrap) texts.push(wrap.textContent);
+        return texts;
+      };
+      return [...root.querySelectorAll('input,select,textarea,[aria-label],[aria-labelledby]')]
+        .filter(el => labelsOf(el).some(ok));
+    }
     if (step.startsWith('testid=')) {
       const id = step.slice(7);
       return [...root.querySelectorAll('[data-testid]')].filter(e => e.getAttribute('data-testid') === id);

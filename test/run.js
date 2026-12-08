@@ -169,6 +169,28 @@ test('getByRole, getByText and getByTestId', async ({ page, base }) => {
   assert.strictEqual(await page.getByRole('heading', { name: 'Hello' }).count(), 1);
 });
 
+test('getByLabel, getByPlaceholder, getByTitle and getByAltText', async ({ page, base }) => {
+  await page.goto(base + '/labels.html');
+  await page.getByLabel('Email address').fill('a@b.c');
+  assert.strictEqual(await page.locator('#email').inputValue(), 'a@b.c');
+  await page.getByLabel('Nickname').fill('ace');
+  assert.strictEqual(await page.locator('#nick').inputValue(), 'ace');
+  await page.getByLabel('work phone').fill('555');
+  assert.strictEqual(await page.locator('#labelled').inputValue(), '555');
+  await page.getByLabel('Mobile').fill('777');
+  assert.strictEqual(await page.locator('#labelled').inputValue(), '777');
+  await page.getByLabel('Postcode', { exact: true }).fill('AB1');
+  assert.strictEqual(await page.locator('#aria').inputValue(), 'AB1');
+  await page.getByPlaceholder('Search the docs').fill('x');
+  assert.strictEqual(await page.locator('#search').inputValue(), 'x');
+  assert.strictEqual(await page.getByTitle('Open help').getAttribute('id'), 'help');
+  assert.strictEqual(await page.getByAltText('Company logo').getAttribute('id'), 'logo');
+  assert.strictEqual(await page.getByPlaceholder(/docs$/).count(), 1);
+  assert.strictEqual(await page.getByLabel('Email', { exact: true }).count(), 0);
+  // The same helpers work on a Locator, scoped to its element.
+  assert.strictEqual(await page.locator('body').getByPlaceholder('Search').count(), 1);
+});
+
 // ---- actions
 
 test('click runs the page handler', async ({ page, base }) => {

@@ -8,7 +8,16 @@ const { TimeoutError, NotImplementedError } = require('./errors');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DEFAULT_TIMEOUT = 30000;
 // The selector forms that are not plain CSS. Chaining one of them joins with " >> ", the separator the engine splits on.
-const ENGINE_FORM = /^(role|text|testid)=/;
+const ENGINE_FORM = /^(role|text|testid|attr|label)=/;
+// The selector steps behind getByPlaceholder, getByTitle, getByAltText and getByLabel.
+function attrStep(attr, text, { exact = false } = {}) {
+  const v = text instanceof RegExp ? { regex: text.source, flags: text.flags } : text;
+  return `attr=${JSON.stringify({ attr, value: v, exact })}`;
+}
+function labelStep(text, { exact = false } = {}) {
+  const t = text instanceof RegExp ? { regex: text.source, flags: text.flags } : text;
+  return `label=${JSON.stringify({ text: t, exact })}`;
+}
 
 class Locator {
   // idx: null = every match (the first is used for actions), 0 = first, n = nth match, -1 = last match.
@@ -64,6 +73,10 @@ class Locator {
     return this._chain(`text=${JSON.stringify({ text: t, exact })}`);
   }
   getByTestId(id) { return this._chain(`testid=${id}`); }
+  getByPlaceholder(text, opts) { return this._chain(attrStep('placeholder', text, opts)); }
+  getByTitle(text, opts) { return this._chain(attrStep('title', text, opts)); }
+  getByAltText(text, opts) { return this._chain(attrStep('alt', text, opts)); }
+  getByLabel(text, opts) { return this._chain(labelStep(text, opts)); }
   // Keeps the elements whose text contains hasText (a string, case-insensitive, or a RegExp), as Playwright's filter does.
   filter({ hasText } = {}) {
     if (hasText === undefined) return this;
@@ -287,4 +300,4 @@ function guessType(p) {
   }[ext] || 'application/octet-stream';
 }
 
-module.exports = { Locator, DEFAULT_TIMEOUT };
+module.exports = { Locator, DEFAULT_TIMEOUT, attrStep, labelStep };

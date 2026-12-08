@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
 const AGENT = require('./agent');
-const { Locator, DEFAULT_TIMEOUT } = require('./locator');
+const { Locator, DEFAULT_TIMEOUT, attrStep, labelStep } = require('./locator');
 const { TimeoutError, NotImplementedError } = require('./errors');
 const { Route, Request, blockMatches, compileWebKitBlocks } = require('./route');
 const { matchUrl } = require('./match');
@@ -352,6 +352,10 @@ class Page extends EventEmitter {
     return new Locator(this, `text=${JSON.stringify({ text: t, exact })}`);
   }
   getByTestId(id) { return new Locator(this, `testid=${id}`); }
+  getByPlaceholder(text, opts) { return this.locator(attrStep('placeholder', text, opts)); }
+  getByTitle(text, opts) { return this.locator(attrStep('title', text, opts)); }
+  getByAltText(text, opts) { return this.locator(attrStep('alt', text, opts)); }
+  getByLabel(text, opts) { return this.locator(labelStep(text, opts)); }
 
   async waitForSelector(selector, { state = 'visible', timeout } = {}) {
     const loc = new Locator(this, selector);
